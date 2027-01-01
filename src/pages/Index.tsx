@@ -4,19 +4,17 @@ import { Input } from "@/components/ui/input";
 import { ResultSurvey } from "@/components/ResultSurvey";
 import { useFeedback } from "@/components/FeedbackContext";
 import { useToast } from "@/hooks/use-toast";
-import { Download, Loader2, Sparkles, FileText, FileJson, FileCode } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import { Loader2, Sparkles, FileText, FileJson, FileCode } from "lucide-react";
 import type { FeedbackErrorType } from "@/lib/feedback";
 import { API_BASE_URL } from "@/lib/api";
 import { trackUmamiEvent, type UmamiErrorType } from "@/lib/analytics";
-
-// YouTube URL validation regex
-const YOUTUBE_URL_REGEX = /^(https?:\/\/)?(www\.)?(youtube\.com\/watch\?v=|youtu\.be\/)[\w-]+/;
-
-interface TranscriptSegment {
-  start: number;
-  duration: number;
-  text: string;
-}
+import {
+  extractYouTubeVideoId,
+  formatTimestampedMarkdown,
+  formatTimestampedText,
+  type TranscriptSegment,
+} from "@/lib/youtube";
 
 interface ApiResponse {
   videoId: string;
@@ -73,37 +71,10 @@ const Index = () => {
   const { toast } = useToast();
   const { openFeedback } = useFeedback();
 
-  const validateUrl = (url: string): boolean => {
-    return YOUTUBE_URL_REGEX.test(url.trim());
-  };
-
-  const extractVideoId = (url: string): string | null => {
-    try {
-      const urlObj = new URL(url.trim());
-      
-      // Handle youtube.com/watch?v=VIDEO_ID
-      if (urlObj.hostname.includes('youtube.com')) {
-        return urlObj.searchParams.get('v');
-      }
-      
-      // Handle youtu.be/VIDEO_ID
-      if (urlObj.hostname.includes('youtu.be')) {
-        return urlObj.pathname.slice(1);
-      }
-      
-      return null;
-    } catch {
-      // If URL parsing fails, try regex extraction
-      const match = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([^\s&?]+)/);
-      return match ? match[1] : null;
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setErrorType(null);
-    let requestedVideoId: string | undefined;
     let analyticsErrorType: UmamiErrorType = "unknown";
     
     if (!url.trim()) {
@@ -113,29 +84,21 @@ const Index = () => {
       return;
     }
 
-    if (!validateUrl(url)) {
-      setError("Please enter a valid YouTube URL");
+    const videoId = extractYouTubeVideoId(url);
+    if (!videoId) {
+      setError("Please enter a supported YouTube URL with an 11-character video ID");
       setErrorType("invalid_url");
       trackUmamiEvent({ name: "transcript_failed", data: { error_type: "invalid_url" } });
       return;
     }
 
+    const requestedVideoId = videoId;
     setIsLoading(true);
     setTranscriptData(null); // Clear previous data
     setDownloadedVideoId(null);
     let failureType: FeedbackErrorType = "unknown";
     
     try {
-      // Extract video ID from URL
-      const videoId = extractVideoId(url);
-      requestedVideoId = videoId ?? undefined;
-      
-      if (!videoId) {
-        analyticsErrorType = "invalid_url";
-        failureType = "invalid_url";
-        throw new Error("invalid_url");
-      }
-
       // Create AbortController for timeout (30 seconds to handle 15s response time)
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 30000);
@@ -266,7 +229,7 @@ const Index = () => {
   const handleDownloadTxt = () => {
     if (!transcriptData) return;
     const filename = `${transcriptData.videoId}-transcript.txt`;
-    downloadFile(transcriptData.transcript, filename, "text/plain");
+    downloadFile(formatTimestampedText(transcriptData.segments), filename, "text/plain");
     trackUmamiEvent({ name: "transcript_downloaded", data: { format: "txt", video_id: transcriptData.videoId } });
     setDownloadedVideoId(transcriptData.videoId);
     toast({ description: "Downloaded as TXT" });
@@ -291,16 +254,11 @@ const Index = () => {
   const handleDownloadMd = () => {
     if (!transcriptData) return;
     
-    // Create markdown with timestamps
     let mdContent = `# ${transcriptData.title || "Transcript"}\n\n`;
     mdContent += `**Video ID:** ${transcriptData.videoId}\n\n`;
     mdContent += `## Full Transcript\n\n${transcriptData.transcript}\n\n`;
     mdContent += `## Transcript with Timestamps\n\n`;
-    
-    transcriptData.segments.forEach((segment) => {
-      const timestamp = new Date(segment.start * 1000).toISOString().substr(11, 8);
-      mdContent += `**[${timestamp}]** ${segment.text}\n\n`;
-    });
+    mdContent += formatTimestampedMarkdown(transcriptData.segments);
     
     const filename = `${transcriptData.videoId}-transcript.md`;
     downloadFile(mdContent, filename, "text/markdown");
@@ -331,14 +289,20 @@ const Index = () => {
             <Sparkles className="w-6 h-6" />
             <span className="text-sm font-semibold tracking-wider uppercase">Powered by AI</span>
           </div>
-          <h1 className="text-5xl md:text-7xl font-bold mb-4 text-glow">
-            Transcript<span className="text-primary">X</span>
+          <p className="mb-3 text-sm font-semibold tracking-wider uppercase text-primary">
+            TranscriptX
+          </p>
+          <h1 className="text-4xl md:text-6xl font-bold mb-4 text-glow">
+            YouTube Transcript Downloader
           </h1>
           <p className="text-xl md:text-2xl text-muted-foreground mb-2">
             Paste a YouTube link. Get your transcript in seconds.
           </p>
+          <p className="mx-auto max-w-3xl text-lg md:text-xl text-muted-foreground mb-3">
+            Retrieve existing YouTube captions and download them as timestamped TXT, JSON, or Markdown.
+          </p>
           <p className="text-sm text-muted-foreground">
-            Supports TXT, JSON, and Markdown formats
+            TranscriptX retrieves captions available on YouTube; it does not generate speech-to-text.
           </p>
         </div>
 
@@ -347,39 +311,62 @@ const Index = () => {
           <div className="glass-card rounded-[24px] p-8 md:p-12 neon-border hover-glow">
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="space-y-2">
+                <Label htmlFor="youtube-url" className="block text-left text-sm font-medium">
+                  YouTube video URL
+                </Label>
                 <Input
+                  id="youtube-url"
                   type="text"
-                  placeholder="Enter YouTube video URL..."
+                  placeholder="Paste a YouTube video URL"
                   value={url}
                   onChange={(e) => {
                     setUrl(e.target.value);
                     setError("");
+                    setErrorType(null);
                   }}
                   className="h-14 text-lg bg-secondary/50 border-border/50 focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all duration-300 focus:scale-[1.01]"
                   disabled={isLoading}
+                  aria-describedby={`youtube-url-help youtube-url-status${error ? " youtube-url-error" : ""}`}
+                  aria-invalid={errorType === "invalid_url"}
+                  aria-busy={isLoading}
                 />
-                <p className="text-xs text-muted-foreground pl-1">
-                  Example: https://www.youtube.com/watch?v=XXXXXXXXXXX
+                <p id="youtube-url-help" className="text-xs text-muted-foreground pl-1 text-left">
+                  Supported: youtube.com/watch, youtu.be, youtube.com/shorts, youtube.com/live,
+                  youtube.com/embed, and m.youtube.com URLs.
+                </p>
+                <p
+                  id="youtube-url-status"
+                  className="sr-only"
+                  role="status"
+                  aria-live="polite"
+                  aria-atomic="true"
+                >
+                  {isLoading ? "Retrieving existing captions..." : ""}
                 </p>
                 {error && (
-                    <div className="space-y-1">
-                      <p className="text-sm text-destructive animate-fade-in pl-1 flex items-center gap-2">
-                        <span className="w-1.5 h-1.5 rounded-full bg-destructive animate-pulse" />
-                        {error}
-                      </p>
-                      <button
-                        type="button"
-                        className="min-h-11 pl-1 text-sm text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        onClick={() => openFeedback({
-                          source: "failure",
-                          category: "something_broke",
-                          errorType: errorType ?? "unknown",
-                          videoUrl: url.trim(),
-                        })}
-                      >
-                        What were you trying to do? Tell us
-                      </button>
-                    </div>
+                  <div className="space-y-1">
+                    <p
+                      id="youtube-url-error"
+                      className="text-sm text-destructive animate-fade-in pl-1 flex items-center gap-2"
+                      role="alert"
+                      aria-live="assertive"
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-destructive animate-pulse" />
+                      {error}
+                    </p>
+                    <button
+                      type="button"
+                      className="min-h-11 pl-1 text-sm text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      onClick={() => openFeedback({
+                        source: "failure",
+                        category: "something_broke",
+                        errorType: errorType ?? "unknown",
+                        videoUrl: url.trim(),
+                      })}
+                    >
+                      What were you trying to do? Tell us
+                    </button>
+                  </div>
                 )}
               </div>
 
@@ -409,7 +396,6 @@ const Index = () => {
                   <Loader2 className="w-4 h-4 animate-spin text-primary" />
                   <div className="flex-1">
                     <p className="font-medium text-foreground mb-1">Processing your request...</p>
-                    <p className="text-xs">This may take up to 15-20 seconds for longer videos</p>
                     <p className="text-xs mt-1 text-primary">💡 Tip: Check browser console (F12) for detailed logs</p>
                   </div>
                 </div>
@@ -474,6 +460,63 @@ const Index = () => {
             )}
           </div>
 
+        </div>
+
+        <div className="mx-auto mt-16 max-w-3xl space-y-12 text-left">
+          <section aria-labelledby="how-it-works">
+            <h2 id="how-it-works" className="mb-3 text-2xl font-semibold">How It Works</h2>
+            <p className="text-muted-foreground">
+              Paste a supported YouTube URL. TranscriptX sends the video ID to its transcript service,
+              retrieves captions available for that video, and lets you download the result.
+            </p>
+            <div className="mt-5 rounded-2xl border border-border/50 bg-secondary/30 p-5">
+              <p className="mb-2 text-sm font-semibold text-foreground">Example timestamped output</p>
+              <pre className="whitespace-pre-wrap font-mono text-sm text-muted-foreground">[00:00:00] Example caption text.
+[00:00:04] Another example segment.</pre>
+              <p className="mt-2 text-xs text-muted-foreground">Synthetic sample text; not a YouTube transcript.</p>
+            </div>
+          </section>
+
+          <section aria-labelledby="export-formats">
+            <h2 id="export-formats" className="mb-3 text-2xl font-semibold">Export Formats</h2>
+            <p className="text-muted-foreground">
+              Download transcript segments as TXT with [HH:MM:SS] timestamps, JSON with each
+              segment&apos;s start time and duration, or Markdown with formatted timestamps.
+            </p>
+          </section>
+
+          <section aria-labelledby="faq">
+            <h2 id="faq" className="mb-4 text-2xl font-semibold">FAQ</h2>
+            <div className="space-y-5">
+              <div>
+                <h3 className="mb-1 font-semibold">Does TranscriptX generate captions?</h3>
+                <p className="text-muted-foreground">
+                  No. It retrieves existing captions available from YouTube and does not generate speech-to-text.
+                </p>
+              </div>
+              <div>
+                <h3 className="mb-1 font-semibold">Which YouTube links are supported?</h3>
+                <p className="text-muted-foreground">
+                  Watch, youtu.be, Shorts, Live, Embed, and m.youtube.com URLs are supported when they
+                  contain a valid YouTube video ID.
+                </p>
+              </div>
+              <div>
+                <h3 className="mb-1 font-semibold">Why might a transcript not be available?</h3>
+                <p className="text-muted-foreground">
+                  If captions are unavailable to the transcript service, the page displays an error.
+                </p>
+              </div>
+              <div>
+                <h3 className="mb-1 font-semibold">What data does the page use?</h3>
+                <p className="text-muted-foreground">
+                  The page extracts and sends the video ID to the transcript service. Transcript text is
+                  held in the page to display and download; the frontend code does not save it. Usage
+                  analytics may include the video ID.
+                </p>
+              </div>
+            </div>
+          </section>
         </div>
 
         {/* Footer */}
