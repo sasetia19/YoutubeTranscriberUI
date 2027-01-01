@@ -283,186 +283,164 @@ const Index = () => {
       </div>
 
       {/* Content */}
-      <div className="relative z-10 container mx-auto px-4 py-12 md:py-20">
-        <div className="text-center mb-12 animate-fade-in-up">
-          <div className="inline-flex items-center gap-2 mb-4 text-primary">
-            <Sparkles className="w-6 h-6" />
-            <span className="text-sm font-semibold tracking-wider uppercase">Powered by AI</span>
+      <div className="relative z-10 container mx-auto px-4 py-10 md:py-16">
+        <section className="min-h-screen">
+          <div className="text-center mb-10 animate-fade-in-up">
+            <div className="inline-flex items-center gap-2 mb-4 text-primary">
+              <Sparkles className="w-6 h-6" />
+              <span className="text-sm font-semibold tracking-wider uppercase">Powered by AI</span>
+            </div>
+            <p className="mb-3 text-sm font-semibold tracking-wider uppercase text-primary">
+              TranscriptX
+            </p>
+            <h1 className="text-4xl md:text-6xl font-bold mb-4 text-glow">
+              YouTube Transcript Downloader
+            </h1>
+            <p className="text-xl md:text-2xl text-muted-foreground mb-2">
+              Paste a YouTube link. Get your transcript in seconds.
+            </p>
           </div>
-          <p className="mb-3 text-sm font-semibold tracking-wider uppercase text-primary">
-            TranscriptX
-          </p>
-          <h1 className="text-4xl md:text-6xl font-bold mb-4 text-glow">
-            YouTube Transcript Downloader
-          </h1>
-          <p className="text-xl md:text-2xl text-muted-foreground mb-2">
-            Paste a YouTube link. Get your transcript in seconds.
-          </p>
-          <p className="mx-auto max-w-3xl text-lg md:text-xl text-muted-foreground mb-3">
-            Retrieve existing YouTube captions and download them as timestamped TXT, JSON, or Markdown.
-          </p>
-          <p className="text-sm text-muted-foreground">
-            TranscriptX retrieves captions available on YouTube; it does not generate speech-to-text.
-          </p>
-        </div>
 
-        {/* Main Card */}
-        <div className="max-w-3xl mx-auto animate-scale-in" style={{ animationDelay: "0.2s" }}>
-          <div className="glass-card rounded-[24px] p-8 md:p-12 neon-border hover-glow">
-            <form onSubmit={handleSubmit} className="space-y-6">
-              <div className="space-y-2">
-                <Label htmlFor="youtube-url" className="block text-left text-sm font-medium">
-                  YouTube video URL
-                </Label>
-                <Input
-                  id="youtube-url"
-                  type="text"
-                  placeholder="Paste a YouTube video URL"
-                  value={url}
-                  onChange={(e) => {
-                    setUrl(e.target.value);
-                    setError("");
-                    setErrorType(null);
-                  }}
-                  className="h-14 text-lg bg-secondary/50 border-border/50 focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all duration-300 focus:scale-[1.01]"
-                  disabled={isLoading}
-                  aria-describedby={`youtube-url-help youtube-url-status${error ? " youtube-url-error" : ""}`}
-                  aria-invalid={errorType === "invalid_url"}
-                  aria-busy={isLoading}
-                />
-                <p id="youtube-url-help" className="text-xs text-muted-foreground pl-1 text-left">
-                  Supported: youtube.com/watch, youtu.be, youtube.com/shorts, youtube.com/live,
-                  youtube.com/embed, and m.youtube.com URLs.
-                </p>
-                <p
-                  id="youtube-url-status"
-                  className="sr-only"
-                  role="status"
-                  aria-live="polite"
-                  aria-atomic="true"
-                >
-                  {isLoading ? "Retrieving existing captions..." : ""}
-                </p>
-                {error && (
-                  <div className="space-y-1">
-                    <p
-                      id="youtube-url-error"
-                      className="text-sm text-destructive animate-fade-in pl-1 flex items-center gap-2"
-                      role="alert"
-                      aria-live="assertive"
-                    >
-                      <span className="w-1.5 h-1.5 rounded-full bg-destructive animate-pulse" />
-                      {error}
-                    </p>
-                    <button
-                      type="button"
-                      className="min-h-11 pl-1 text-sm text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      onClick={() => openFeedback({
-                        source: "failure",
-                        category: "something_broke",
-                        errorType: errorType ?? "unknown",
-                        videoUrl: url.trim(),
-                      })}
-                    >
-                      What were you trying to do? Tell us
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <Button
-                type="submit"
-                disabled={isLoading}
-                className="w-full h-14 text-lg font-semibold bg-primary hover:bg-primary/90 text-primary-foreground transition-all duration-300 hover:scale-[1.02] hover:shadow-[0_0_30px_hsl(var(--primary)/0.5)] disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                    Fetching transcript...
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="w-5 h-5 mr-2" />
-                    Get Transcript
-                  </>
-                )}
-              </Button>
-            </form>
-
-            {/* Loading Details */}
-            {isLoading && (
-              <div className="mt-6 glass-card p-4 rounded-2xl border border-primary/30 animate-fade-in">
-                <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                  <Loader2 className="w-4 h-4 animate-spin text-primary" />
-                  <div className="flex-1">
-                    <p className="font-medium text-foreground mb-1">Processing your request...</p>
-                    <p className="text-xs mt-1 text-primary">💡 Tip: Check browser console (F12) for detailed logs</p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Transcript Preview */}
-            {transcriptData && (
-              <div className="mt-8 space-y-6 animate-fade-in">
-                <div className="space-y-3">
-                  <h3 className="text-lg font-semibold text-foreground">
-                    {transcriptData.title || "Transcript Preview"}
-                  </h3>
-                  <div className="glass-card p-6 rounded-2xl max-h-64 overflow-y-auto border border-border/30">
-                    <pre className="text-sm text-muted-foreground whitespace-pre-wrap font-mono leading-relaxed">
-                      {getPreviewText()}
-                      {transcriptData.transcript.split("\n").length > 15 && (
-                        <span className="text-primary">
-                          {"\n\n"}... ({transcriptData.transcript.split("\n").length - 15} more lines)
-                        </span>
-                      )}
-                    </pre>
-                  </div>
-                </div>
-
-                {/* Download Buttons */}
-                <div className="space-y-3">
-                  <p className="text-sm font-semibold text-muted-foreground">Download as:</p>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <Button
-                      onClick={handleDownloadTxt}
-                      variant="outline"
-                      className="h-12 border-border/50 bg-secondary/30 hover:bg-secondary/50 hover:border-primary/50 transition-all duration-300 hover:scale-105"
-                    >
-                      <FileText className="w-4 h-4 mr-2" />
-                      TXT
-                    </Button>
-                    <Button
-                      onClick={handleDownloadJson}
-                      variant="outline"
-                      className="h-12 border-border/50 bg-secondary/30 hover:bg-secondary/50 hover:border-primary/50 transition-all duration-300 hover:scale-105"
-                    >
-                      <FileJson className="w-4 h-4 mr-2" />
-                      JSON
-                    </Button>
-                    <Button
-                      onClick={handleDownloadMd}
-                      variant="outline"
-                      className="h-12 border-border/50 bg-secondary/30 hover:bg-secondary/50 hover:border-primary/50 transition-all duration-300 hover:scale-105"
-                    >
-                      <FileCode className="w-4 h-4 mr-2" />
-                      Markdown
-                    </Button>
-                  </div>
-                  <ResultSurvey
-                    key={transcriptData.videoId}
-                    videoId={transcriptData.videoId}
-                    triggered={downloadedVideoId === transcriptData.videoId}
+          {/* Main Card */}
+          <div className="max-w-3xl mx-auto animate-scale-in" style={{ animationDelay: "0.2s" }}>
+            <div className="glass-card rounded-[24px] p-6 md:p-8 neon-border hover-glow">
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="youtube-url" className="block text-left text-xs font-medium text-muted-foreground">
+                    YouTube video URL
+                  </Label>
+                  <Input
+                    id="youtube-url"
+                    type="text"
+                    placeholder="Paste a YouTube video URL"
+                    value={url}
+                    onChange={(e) => {
+                      setUrl(e.target.value);
+                      setError("");
+                      setErrorType(null);
+                    }}
+                    className="h-14 text-lg bg-secondary/50 border-border/50 focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all duration-300 focus:scale-[1.01]"
+                    disabled={isLoading}
+                    aria-describedby={`youtube-url-status${error ? " youtube-url-error" : ""}`}
+                    aria-invalid={errorType === "invalid_url"}
+                    aria-busy={isLoading}
                   />
+                  <p
+                    id="youtube-url-status"
+                    className="sr-only"
+                    role="status"
+                    aria-live="polite"
+                    aria-atomic="true"
+                  >
+                    {isLoading ? "Retrieving existing captions..." : ""}
+                  </p>
+                  {error && (
+                    <div className="space-y-1">
+                      <p
+                        id="youtube-url-error"
+                        className="text-sm text-destructive animate-fade-in pl-1 flex items-center gap-2"
+                        role="alert"
+                        aria-live="assertive"
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full bg-destructive animate-pulse" />
+                        {error}
+                      </p>
+                      <button
+                        type="button"
+                        className="min-h-11 pl-1 text-sm text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        onClick={() => openFeedback({
+                          source: "failure",
+                          category: "something_broke",
+                          errorType: errorType ?? "unknown",
+                          videoUrl: url.trim(),
+                        })}
+                      >
+                        What were you trying to do? Tell us
+                      </button>
+                    </div>
+                  )}
                 </div>
-              </div>
-            )}
+
+                <Button
+                  type="submit"
+                  disabled={isLoading}
+                  className="w-full h-14 text-lg font-semibold bg-primary hover:bg-primary/90 text-primary-foreground transition-all duration-300 hover:scale-[1.02] hover:shadow-[0_0_30px_hsl(var(--primary)/0.5)] disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                      Fetching transcript...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-5 h-5 mr-2" />
+                      Get Transcript
+                    </>
+                  )}
+                </Button>
+              </form>
+
+              {/* Transcript Preview */}
+              {transcriptData && (
+                <div className="mt-8 space-y-6 animate-fade-in">
+                  <div className="space-y-3">
+                    <h3 className="text-lg font-semibold text-foreground">
+                      {transcriptData.title || "Transcript Preview"}
+                    </h3>
+                    <div className="glass-card p-6 rounded-2xl max-h-64 overflow-y-auto border border-border/30">
+                      <pre className="text-sm text-muted-foreground whitespace-pre-wrap font-mono leading-relaxed">
+                        {getPreviewText()}
+                        {transcriptData.transcript.split("\n").length > 15 && (
+                          <span className="text-primary">
+                            {"\n\n"}... ({transcriptData.transcript.split("\n").length - 15} more lines)
+                          </span>
+                        )}
+                      </pre>
+                    </div>
+                  </div>
+
+                  {/* Download Buttons */}
+                  <div className="space-y-3">
+                    <p className="text-sm font-semibold text-muted-foreground">Download as:</p>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <Button
+                        onClick={handleDownloadTxt}
+                        variant="outline"
+                        className="h-12 border-border/50 bg-secondary/30 hover:bg-secondary/50 hover:border-primary/50 transition-all duration-300 hover:scale-105"
+                      >
+                        <FileText className="w-4 h-4 mr-2" />
+                        TXT
+                      </Button>
+                      <Button
+                        onClick={handleDownloadJson}
+                        variant="outline"
+                        className="h-12 border-border/50 bg-secondary/30 hover:bg-secondary/50 hover:border-primary/50 transition-all duration-300 hover:scale-105"
+                      >
+                        <FileJson className="w-4 h-4 mr-2" />
+                        JSON
+                      </Button>
+                      <Button
+                        onClick={handleDownloadMd}
+                        variant="outline"
+                        className="h-12 border-border/50 bg-secondary/30 hover:bg-secondary/50 hover:border-primary/50 transition-all duration-300 hover:scale-105"
+                      >
+                        <FileCode className="w-4 h-4 mr-2" />
+                        Markdown
+                      </Button>
+                    </div>
+                    <ResultSurvey
+                      key={transcriptData.videoId}
+                      videoId={transcriptData.videoId}
+                      triggered={downloadedVideoId === transcriptData.videoId}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
+        </section>
 
-        </div>
-
-        <div className="mx-auto mt-16 max-w-3xl space-y-12 text-left">
+        <div className="mx-auto mt-12 max-w-3xl space-y-8 md:mt-16 md:space-y-10 text-left">
           <section aria-labelledby="how-it-works">
             <h2 id="how-it-works" className="mb-3 text-2xl font-semibold">How It Works</h2>
             <p className="text-muted-foreground">
